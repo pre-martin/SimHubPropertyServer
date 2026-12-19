@@ -19,8 +19,10 @@ namespace SimHub.Plugins.PropertyServer.Comm
         private static readonly ILog Log = LogManager.GetLogger(typeof(Server));
         private static int _clientId;
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
+        private readonly object _lifecycleLock = new object();
         private TcpListener _tcpListener;
         private long _running;
+        private bool _stopping;
         private readonly List<Client> _clients = new List<Client>();
         private readonly ISimHub _simHub;
         private readonly SubscriptionManager _subscriptionManager;
@@ -46,35 +48,53 @@ namespace SimHub.Plugins.PropertyServer.Comm
         /// </summary>
         public async Task Start()
         {
-            _tcpListener = new TcpListener(_listenAddress, _port);
-            _tcpListener.Start();
-            Log.Info($"Listening on port {_port}");
+            lock (_lifecycleLock)
+            {
+                if (_stopping) return;
 
-            Running = true;
+                _tcpListener = new TcpListener(_listenAddress, _port);
+                _tcpListener.Start();
+                Running = true;
+                Log.Info($"Listening on port {_port}");
+            }
+
             while (Running)
             {
                 try
                 {
                     var tcpClient = await _tcpListener.AcceptTcpClientAsync();
-                    LogicalThreadContext.Properties["client"] = Interlocked.Increment(ref _clientId);
-                    Log.Info($"New connection from client {tcpClient.Client.RemoteEndPoint}");
-                    var client = new Client(_simHub, _subscriptionManager, tcpClient);
-                    _clients.Add(client);
-                    var clientTask = client.Start(_cts.Token);
+                    lock (_lifecycleLock)
+                    {
+                        if (_stopping)
+                        {
+                            tcpClient.Close();
+                            continue;
+                        }
+
+                        LogicalThreadContext.Properties["client"] = Interlocked.Increment(ref _clientId);
+                        Log.Info($"New connection from client {tcpClient.Client.RemoteEndPoint}");
+                        var client = new Client(_simHub, _subscriptionManager, tcpClient);
+                        _clients.Add(client);
+                        var clientTask = client.Start(_cts.Token);
 
 #pragma warning disable CS4014
-                    clientTask.ContinueWith(t =>
+                        clientTask.ContinueWith(t =>
 #pragma warning restore CS4014
-                    {
-                        Log.Info("Client has finished. Removing it.");
-                        _clients.Remove(client);
-                    }, _cts.Token);
+                        {
+                            Log.Info("Client has finished. Removing it.");
+                            lock (_lifecycleLock) _clients.Remove(client);
+                        });
+                    }
                 }
                 catch (ObjectDisposedException ode)
                 {
                     // TcpListener was stopped. "_running" should be false at this moment.
                     if (Running) Log.Warn($"Server main loop got interrupted, but _running is still true: {ode}");
                     else Log.Info("Server main loop got interrupted.");
+                }
+                catch (SocketException) when (!Running)
+                {
+                    Log.Info("Server main loop got interrupted.");
                 }
             }
 
@@ -83,18 +103,23 @@ namespace SimHub.Plugins.PropertyServer.Comm
 
         public async Task Stop()
         {
-            Log.Info($"Ending server, disconnecting {_clients.Count} clients");
+            List<Client> clients;
+            lock (_lifecycleLock)
+            {
+                if (_stopping) return;
 
-            // Clone list to avoid InvalidOperationException because of concurrent modification.
-            var clients = new List<Client>(_clients);
+                _stopping = true;
+                Running = false;
+                _tcpListener?.Stop();
+                _cts.Cancel();
+                clients = new List<Client>(_clients);
+            }
+
+            Log.Info($"Ending server, disconnecting {clients.Count} clients");
             foreach (var client in clients)
             {
                 await client.Disconnect();
             }
-
-            Running = false;
-            _cts.Cancel();
-            _tcpListener.Stop();
         }
     }
 }

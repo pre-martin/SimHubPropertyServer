@@ -75,8 +75,8 @@ namespace SimHub.Plugins.PropertyServer
         public void End(PluginManager pluginManager)
         {
             Log.Info("Shutting down plugin");
-            this.SaveCommonSettings("GeneralSettings", _settings);
             _server?.Stop();
+            this.SaveCommonSettings("GeneralSettings", _settings);
         }
 
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
