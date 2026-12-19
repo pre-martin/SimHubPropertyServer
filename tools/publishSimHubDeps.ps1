@@ -9,7 +9,7 @@
     exact same DLLs as the local build.
 
 .PARAMETER Tag
-    Release tag to create in the deps repo, e.g. the SimHub version (e.g. "2025.10.03").
+    Release tag to create in the deps repo, e.g. the SimHub version (e.g. "v9.13.11").
 
 .PARAMETER Token
     A fine-grained GitHub PAT with "Contents: Read and write" on the deps repo.
@@ -20,7 +20,7 @@
     The deps repo in "owner/name" form. Defaults to pre-martin/SimHubPropertyServer-ci-deps.
 
 .EXAMPLE
-    .\tools\publishSimHubDeps.ps1 -Tag 2025.10.03
+    .\tools\publishSimHubDeps.ps1 -Tag v9.13.11
 #>
 param(
     [Parameter(Mandatory = $true)]
