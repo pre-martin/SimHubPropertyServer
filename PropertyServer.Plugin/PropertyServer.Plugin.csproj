@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>SimHub.Plugins</RootNamespace>
     <AssemblyName>PropertyServer</AssemblyName>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Version>0.0.0-dev</Version>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
@@ -56,5 +56,23 @@
       <Private>False</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- PluginDescription attributes need the file version as a compile-time constant. -->
+  <Target Name="GenerateThisAssembly" BeforeTargets="BeforeCompile;CoreCompile" DependsOnTargets="GetAssemblyVersion">
+    <PropertyGroup>
+      <ThisAssemblyFile>$(IntermediateOutputPath)ThisAssembly.g.cs</ThisAssemblyFile>
+      <ThisAssemblySource>// Copyright (C) 2026 Martin Renner
+// LGPL-3.0-or-later (see file COPYING and COPYING.LESSER)
+internal static class ThisAssembly
+{
+    internal const string AssemblyFileVersion = "$(FileVersion)"%3B
+}</ThisAssemblySource>
+    </PropertyGroup>
+    <ItemGroup>
+      <Compile Include="$(ThisAssemblyFile)" />
+      <FileWrites Include="$(ThisAssemblyFile)" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(ThisAssemblyFile)" Lines="$(ThisAssemblySource)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
 
 </Project>

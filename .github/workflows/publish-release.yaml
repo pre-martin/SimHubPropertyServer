@@ -14,8 +14,15 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+
+      - name: Determine release version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw "Expected a release tag such as v1.18.0, got '$env:GITHUB_REF_NAME'."
+          }
+          "number=$($env:GITHUB_REF_NAME.Substring(1))" >> $env:GITHUB_OUTPUT
 
       - name: Download SimHub API DLLs
         uses: ./.github/actions/download-simhub-deps
@@ -23,19 +30,15 @@ jobs:
           deps-pat: ${{ secrets.SIMHUB_DEPS_PAT }}
 
       - name: Build
-        run: dotnet build -c Release
-
-      - name: Determine release title
-        id: title
         shell: pwsh
-        run: |
-          $version = "${{ github.ref_name }}" -replace '^v', ''
-          "title=Version $version" >> $env:GITHUB_OUTPUT
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.number }}
+        run: dotnet build -c Release "-p:Version=$env:RELEASE_VERSION"
 
       - name: Create draft release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: ${{ steps.title.outputs.title }}
+          name: Version ${{ steps.version.outputs.number }}
           draft: true
           files: PropertyServer.Plugin/bin/Release/net48/PropertyServer.dll
