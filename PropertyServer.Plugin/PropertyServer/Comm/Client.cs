@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 Martin Renner
+﻿// Copyright (C) 2027 Martin Renner
 // LGPL-3.0-or-later (see file COPYING and COPYING.LESSER)
 
 using System;
@@ -117,62 +117,63 @@ namespace SimHub.Plugins.PropertyServer.Comm
 
         private async Task HandleClientCommand(string line)
         {
-            var lineItems = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var lineItems = line.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
             if (lineItems.Length == 0) return;
 
             Log.Debug($"Received from client: {line}");
             var command = lineItems[0];
+            var argument = lineItems.Length == 2 ? lineItems[1].Trim() : null;
             switch (command)
             {
                 case "disconnect":
                     await Disconnect();
                     return;
                 case "subscribe":
-                    if (lineItems.Length != 2)
+                    if (string.IsNullOrEmpty(argument))
                     {
                         Log.Warn($"Invalid 'subscribe' command, wrong number of arguments: {line}");
                         await SendError("Invalid 'subscribe' command, wrong number of arguments");
                         return;
                     }
 
-                    await Subscribe(lineItems[1]);
+                    await Subscribe(argument);
                     return;
                 case "unsubscribe":
-                    if (lineItems.Length != 2)
+                    if (string.IsNullOrEmpty(argument))
                     {
-                        Log.Warn($"Invalid 'subscribe' command, wrong number of arguments: {line}");
-                        await SendError("Invalid 'subscribe' command, wrong number of arguments");
+                        Log.Warn($"Invalid 'unsubscribe' command, wrong number of arguments: {line}");
+                        await SendError("Invalid 'unsubscribe' command, wrong number of arguments");
                         return;
                     }
 
-                    await Unsubscribe(lineItems[1]);
+                    await Unsubscribe(argument);
                     return;
                 case "trigger-input":
-                    if (lineItems.Length != 2)
+                    if (string.IsNullOrEmpty(argument))
                     {
                         Log.Warn($"Invalid 'trigger-input' command, wrong number of arguments: {line}");
                         await SendError("Invalid 'trigger-input' command, wrong number of arguments");
                         return;
                     }
-                    TriggerInput(lineItems[1]);
+                    TriggerInput(argument);
                     return;
                 case "trigger-input-pressed":
-                    if (lineItems.Length != 2)
+                    if (string.IsNullOrEmpty(argument))
                     {
                         Log.Warn($"Invalid 'trigger-input-pressed' command, wrong number of arguments: {line}");
                         await SendError("Invalid 'trigger-input-pressed' command, wrong number of arguments");
                         return;
                     }
-                    TriggerInputPressed(lineItems[1]);
+                    TriggerInputPressed(argument);
                     return;
                 case "trigger-input-released":
-                    if (lineItems.Length != 2)
+                    if (string.IsNullOrEmpty(argument))
                     {
                         Log.Warn($"Invalid 'trigger-input-release' command, wrong number of arguments: {line}");
                         await SendError("Invalid 'trigger-input-release' command, wrong number of arguments");
                         return;
                     }
-                    TriggerInputReleased(lineItems[1]);
+                    TriggerInputReleased(argument);
                     return;
                 case "shakeit-bass-structure":
                     await ShakeItBassStructure();
@@ -302,7 +303,7 @@ namespace SimHub.Plugins.PropertyServer.Comm
 
         private async Task Help()
         {
-            var propertyList = PropertyAccessor.GetAvailableProperties();
+            var propertyList = PropertyAccessor.GetAvailableProperties(_simHub.GetAllPropertyNames());
             await SendString("Available properties:");
             foreach (var p in propertyList.OrderBy(s => s.Name).ToList())
             {
