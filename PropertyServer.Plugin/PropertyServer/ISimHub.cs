@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2022 Martin Renner
+﻿// Copyright (C) 2027 Martin Renner
 // LGPL-3.0-or-later (see file COPYING and COPYING.LESSER)
 
 using System;
@@ -48,6 +48,11 @@ namespace SimHub.Plugins.PropertyServer
         /// </summary>
         /// <returns><c>null</c> if nothing is found.</returns>
         EffectsContainerBase FindShakeItMotorsEffect(Guid id);
+
+        /// <summary>
+        /// Returns the names of all properties known to SimHub's PluginManager.
+        /// </summary>
+        ICollection<string> GetAllPropertyNames();
 
         /// <summary>
         /// Restart SimHub.

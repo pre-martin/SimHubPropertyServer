@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2022 Martin Renner
+﻿// Copyright (C) 2027 Martin Renner
 // LGPL-3.0-or-later (see file COPYING and COPYING.LESSER)
 
 using System;
@@ -203,12 +203,15 @@ namespace SimHub.Plugins.PropertyServer.Property
         /// <summary>
         /// Collects all properties, which can be subscribed.
         /// </summary>
-        public static IEnumerable<SimHubProperty> GetAvailableProperties()
+        /// <param name="genericPropertyNames">Optional list of generic property names from SimHub's PluginManager.</param>
+        public static IEnumerable<SimHubProperty> GetAvailableProperties(IEnumerable<string> genericPropertyNames = null)
         {
             var result = new List<SimHubProperty>();
+            var addedNames = new HashSet<string>();
 
             // Iterate over all known PropertySources and determine the accessible properties.
-            // But we really don't want to iterate on Generic properties or on ShakeIt properties.
+            // We don't iterate on Generic or ShakeIt properties via reflection here; generic properties
+            // are added below from PluginManager if provided.
             var sources = Enum.GetValues(typeof(PropertySource)).Cast<PropertySource>()
                 .Where(source => source != PropertySource.Generic &&
                                  source != PropertySource.ShakeItBass &&
@@ -218,19 +221,42 @@ namespace SimHub.Plugins.PropertyServer.Property
                 var availableProperties = source.GetPropertySourceType().GetProperties();
                 foreach (var p in availableProperties.Where(IsPropertySupported))
                 {
-                    result.Add(new SimHubPropertyGetter(source, $"{source.GetPropertyPrefix()}.{p.Name}", p));
+                    var name = $"{source.GetPropertyPrefix()}.{p.Name}";
+                    if (addedNames.Add(name))
+                    {
+                        result.Add(new SimHubPropertyGetter(source, name, p));
+                    }
                 }
 
                 var availableFields = source.GetPropertySourceType().GetFields();
                 foreach (var f in availableFields.Where(IsFieldSupported))
                 {
-                    result.Add(new SimHubPropertyField(source, $"{source.GetPropertyPrefix()}.{f.Name}", f));
+                    var name = $"{source.GetPropertyPrefix()}.{f.Name}";
+                    if (addedNames.Add(name))
+                    {
+                        result.Add(new SimHubPropertyField(source, name, f));
+                    }
                 }
 
                 var availableMethods = source.GetPropertySourceType().GetMethods();
                 foreach (var m in availableMethods.Where(IsMethodSupported))
                 {
-                    result.Add(new SimHubPropertyMethod(source, $"{source.GetPropertyPrefix()}.{m.Name}", m));
+                    var name = $"{source.GetPropertyPrefix()}.{m.Name}";
+                    if (addedNames.Add(name))
+                    {
+                        result.Add(new SimHubPropertyMethod(source, name, m));
+                    }
+                }
+            }
+
+            if (genericPropertyNames != null)
+            {
+                foreach (var propertyName in genericPropertyNames)
+                {
+                    if (!string.IsNullOrWhiteSpace(propertyName) && addedNames.Add(propertyName))
+                    {
+                        result.Add(new SimHubPropertyGeneric(propertyName));
+                    }
                 }
             }
 
