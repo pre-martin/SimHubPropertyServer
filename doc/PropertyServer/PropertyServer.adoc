@@ -498,6 +498,9 @@ Available commands:
   disconnect
 ----
 
+All generic properties are omitted in this list.
+
+The server also sends a "ping" message (roughly every 30 seconds) to connected clients. The server uses this to detect dead connections. Clients can also use this ping to detect a dead connection to the server.
 
 == How to repair "ShakeIt" profiles
 
